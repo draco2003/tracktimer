@@ -173,14 +173,31 @@
             events: []
         };
 
-        let config = JSON.parse(localStorage.getItem('raceDayConfig')) || DEFAULT_CONFIG;
+        function safeParse(key, fallback) {
+            try {
+                const raw = localStorage.getItem(key);
+                if (raw === null) return fallback;
+                return JSON.parse(raw);
+            } catch (e) {
+                console.error(`Corrupted localStorage key "${key}", resetting to defaults.`, e);
+                localStorage.removeItem(key);
+                return fallback;
+            }
+        }
+
+        function safeInt(value, fallback) {
+            const n = parseInt(value, 10);
+            return Number.isFinite(n) ? n : fallback;
+        }
+
+        let config = safeParse('raceDayConfig', DEFAULT_CONFIG);
         let savedPresetUrl = localStorage.getItem('raceDayPresetUrl') || "./presets.json";
         let remotePresetsCache = [];
 
         function timeToSeconds(timeStr) {
             if (!timeStr) return 0;
             let parts = timeStr.split(':');
-            return (parseInt(parts[0] || 0) * 3600) + (parseInt(parts[1] || 0) * 60) + parseInt(parts[2] || 0);
+            return (safeInt(parts[0], 0) * 3600) + (safeInt(parts[1], 0) * 60) + safeInt(parts[2], 0);
         }
 
         function formatCountdown(seconds) {
@@ -318,8 +335,10 @@
             statusText.innerText = "Fetching...";
             try {
                 const response = await fetch(urlInput);
-                if (!response.ok) throw new Error("Network response was not ok");
-                remotePresetsCache = await response.json();
+                if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                const data = await response.json();
+                if (!Array.isArray(data)) throw new Error("Expected a JSON array of presets.");
+                remotePresetsCache = data;
                 
                 // Save valid URL to local storage to avoid retyping on TV
                 savedPresetUrl = urlInput;
@@ -328,12 +347,12 @@
                 const select = document.getElementById('cfg-preset-select');
                 select.innerHTML = '<option value="">-- Select a Preset --</option>';
                 remotePresetsCache.forEach((p, index) => {
-                    select.innerHTML += `<option value="${index}">${p.name}</option>`;
+                    select.innerHTML += `<option value="${index}">${p.name || '(unnamed)'}</option>`;
                 });
                 statusText.innerText = `Successfully loaded ${remotePresetsCache.length} presets.`;
             } catch (error) {
-                statusText.innerText = "Error: Could not load JSON from URL.";
-                console.error(error);
+                statusText.innerText = `Error: ${error.message}`;
+                console.error("Preset fetch failed:", error);
             }
         });
 
@@ -343,7 +362,10 @@
             if (selectVal === "") return;
             
             const selectedPreset = remotePresetsCache[selectVal];
-            // Overwrite existing schedule config with preset
+            if (!selectedPreset || !Array.isArray(selectedPreset.events)) {
+                document.getElementById('preset-status').innerText = "Error: Invalid preset data.";
+                return;
+            }
             config.events = selectedPreset.events.map((ev, index) => ({
                 id: index + 1,
                 name: ev.name,
@@ -358,7 +380,7 @@
 
         document.getElementById('btn-save').addEventListener('click', () => {
             config.debugTime = document.getElementById('cfg-debug-time').value;
-            config.gracePeriod = parseInt(document.getElementById('cfg-grace-period').value) || 0;
+            config.gracePeriod = safeInt(document.getElementById('cfg-grace-period').value, 0);
             
             let newEvents = [];
             document.querySelectorAll('.settings-row').forEach(row => {
@@ -367,8 +389,8 @@
                     id: id,
                     name: row.querySelector('.cfg-name').value,
                     time: row.querySelector('.cfg-time').value,
-                    yellow: parseInt(row.querySelector('.cfg-yellow').value) || 0,
-                    red: parseInt(row.querySelector('.cfg-red').value) || 0
+                    yellow: safeInt(row.querySelector('.cfg-yellow').value, 0),
+                    red: safeInt(row.querySelector('.cfg-red').value, 0)
                 });
             });
             
@@ -385,7 +407,7 @@
         });
 
         document.getElementById('btn-cancel').addEventListener('click', () => {
-            config = JSON.parse(localStorage.getItem('raceDayConfig')) || DEFAULT_CONFIG;
+            config = safeParse('raceDayConfig', DEFAULT_CONFIG);
             document.getElementById('settings-modal').classList.remove('active');
         });
 

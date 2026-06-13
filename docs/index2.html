@@ -224,7 +224,24 @@
             debug: { enabled: false, time: "07:55" }
         };
 
-        let config = JSON.parse(localStorage.getItem('trackDayConfig')) || DEFAULT_CONFIG;
+        function safeParse(key, fallback) {
+            try {
+                const raw = localStorage.getItem(key);
+                if (raw === null) return fallback;
+                return JSON.parse(raw);
+            } catch (e) {
+                console.error(`Corrupted localStorage key "${key}", resetting to defaults.`, e);
+                localStorage.removeItem(key);
+                return fallback;
+            }
+        }
+
+        function safeInt(value, fallback) {
+            const n = parseInt(value, 10);
+            return Number.isFinite(n) ? n : fallback;
+        }
+
+        let config = safeParse('trackDayConfig', DEFAULT_CONFIG);
         let masterSchedule = [];
         let tickInterval;
         let debugSecondsOffset = 0;
@@ -233,9 +250,9 @@
         function timeToSeconds(timeStr) {
             if (!timeStr) return 0;
             let parts = timeStr.split(':');
-            let h = parseInt(parts[0]) || 0;
-            let m = parseInt(parts[1]) || 0;
-            let s = parseInt(parts[2]) || 0;
+            let h = safeInt(parts[0], 0);
+            let m = safeInt(parts[1], 0);
+            let s = safeInt(parts[2], 0);
             return (h * 3600) + (m * 60) + s;
         }
 
@@ -331,6 +348,7 @@
                 let card = document.getElementById(`rider-card-${idx}`);
                 let statusEl = document.getElementById(`status-${idx}`);
                 let timerEl = document.getElementById(`timer-${idx}`);
+                if (!card || !statusEl || !timerEl) return;
                 
                 // Clear previous state classes
                 card.className = "rider-card"; 
@@ -462,16 +480,16 @@
             config.schedule.lunchStart = document.getElementById('cfg-lunch-start').value;
             config.schedule.lunchEnd = document.getElementById('cfg-lunch-end').value;
             config.schedule.format = document.getElementById('cfg-format').value;
-            config.schedule.sessions = parseInt(document.getElementById('cfg-sessions').value);
-            config.alerts.warmup = parseInt(document.getElementById('cfg-warmup').value);
-            config.alerts.gearup = parseInt(document.getElementById('cfg-gearup').value);
+            config.schedule.sessions = safeInt(document.getElementById('cfg-sessions').value, 7);
+            config.alerts.warmup = safeInt(document.getElementById('cfg-warmup').value, 10);
+            config.alerts.gearup = safeInt(document.getElementById('cfg-gearup').value, 5);
             config.debug.enabled = document.getElementById('cfg-debug-en').checked;
             config.debug.time = document.getElementById('cfg-debug-time').value;
 
             config.riders.forEach((r, i) => {
                 r.active = document.getElementById(`cfg-r${i}-active`).checked;
                 r.name = document.getElementById(`cfg-r${i}-name`).value;
-                r.group = parseInt(document.getElementById(`cfg-r${i}-group`).value);
+                r.group = safeInt(document.getElementById(`cfg-r${i}-group`).value, i + 1);
             });
 
             localStorage.setItem('trackDayConfig', JSON.stringify(config));
