@@ -1,0 +1,58 @@
+/* Shared styles for Track Command multi-timer views (index2.html, adhoc.html) */
+
+:root {
+    --bg-dark: #0f172a;
+    --text-light: #f8fafc;
+    --color-waiting: #334155;
+    --color-warmup: #d97706;
+    --color-gearup: #dc2626;
+    --color-hot: #16a34a;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background-color: var(--bg-dark);
+    color: var(--text-light);
+    font-family: system-ui, -apple-system, sans-serif;
+    display: flex;
+    flex-direction: column;
+}
+
+.countdown {
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+/* Alert state backgrounds */
+.state-waiting { background-color: var(--color-waiting); }
+.state-warmup { background-color: var(--color-warmup); }
+.state-gearup { background-color: var(--color-gearup); animation: pulse 2s infinite; }
+.state-hot { background-color: var(--color-hot); }
+
+@keyframes pulse {
+    0% { border-color: transparent; box-shadow: 0 0 0 rgba(220, 38, 38, 0); }
+    50% { border-color: #fca5a5; box-shadow: 0 0 20px rgba(220, 38, 38, 0.8); }
+    100% { border-color: transparent; box-shadow: 0 0 0 rgba(220, 38, 38, 0); }
+}
+
+/* Settings modal overlay */
+#settings-modal {
+    display: none;
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    z-index: 1000;
+    overflow-y: auto;
+}
+#settings-modal.active { display: block; }
+
+/* Focus styles for accessible / D-pad navigation */
+input:focus, select:focus, button:focus {
+    outline: none;
+    border-color: #38bdf8;
+    box-shadow: 0 0 10px #38bdf8;
+}
