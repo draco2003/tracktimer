@@ -177,6 +177,23 @@
     <script>
         let p1Sched = [], p2Sched = [], offset = 0, meetingTime = null;
 
+        function safeParse(key, fallback) {
+            try {
+                const raw = localStorage.getItem(key);
+                if (raw === null) return fallback;
+                return JSON.parse(raw);
+            } catch (e) {
+                console.error(`Corrupted localStorage key "${key}", resetting to defaults.`, e);
+                localStorage.removeItem(key);
+                return fallback;
+            }
+        }
+
+        function safeInt(value, fallback) {
+            const n = parseInt(value, 10);
+            return Number.isFinite(n) ? n : fallback;
+        }
+
         function togglePanel(id) {
             const panels = ['settings-overlay', 'help-overlay'];
             panels.forEach(p => { if(p !== id) document.getElementById(p).classList.remove('open'); });
@@ -211,7 +228,8 @@
         }
 
         function init() {
-            const cfg = JSON.parse(localStorage.getItem('track_cmd_v24')) || { brand: { name: "ROWE", num: "#418", menu: "Track Command" }, alerts: { mtg: true, wu: true, wuMins: 10, gu: true, guMins: 5, sp: true, spMins: 3 } };
+            const DEFAULT_CFG = { brand: { name: "ROWE", num: "#418", menu: "Track Command" }, alerts: { mtg: true, wu: true, wuMins: 10, gu: true, guMins: 5, sp: true, spMins: 3 } };
+            const cfg = safeParse('track_cmd_v24', DEFAULT_CFG);
             
             document.getElementById('brand-name-in').value = cfg.brand?.name || "ROWE";
             document.getElementById('brand-num-in').value = cfg.brand?.num || "#418";
@@ -223,14 +241,16 @@
             if(cfg.colors) { const r = document.documentElement; r.style.setProperty('--accent', cfg.colors.accent); r.style.setProperty('--warmup', cfg.colors.warmup); r.style.setProperty('--gearup', cfg.colors.gearup); r.style.setProperty('--ending', cfg.colors.ending); }
             
             p1Sched = []; p2Sched = [];
-            const [mH, mM] = (cfg.alerts?.mtgTime || "08:00").split(':').map(Number);
+            const mtgParts = (cfg.alerts?.mtgTime || "08:00").split(':');
+            const mH = safeInt(mtgParts[0], 8);
+            const mM = safeInt(mtgParts[1], 0);
             meetingTime = new Date(); meetingTime.setHours(mH, mM, 0, 0);
 
-            for(let h=parseInt(cfg.sh)||9; h<=17; h++) {
-                p1Sched.push(new Date(new Date().setHours(h, parseInt(cfg.p1s)||0, 0, 0)));
-                p2Sched.push(new Date(new Date().setHours(h, parseInt(cfg.p2s)||20, 0, 0)));
+            for(let h=safeInt(cfg.sh, 9); h<=17; h++) {
+                p1Sched.push(new Date(new Date().setHours(h, safeInt(cfg.p1s, 0), 0, 0)));
+                p2Sched.push(new Date(new Date().setHours(h, safeInt(cfg.p2s, 20), 0, 0)));
             }
-            if(cfg.db && cfg.dt) { const [hh, mm, ss] = cfg.dt.split(':').map(Number); offset = new Date().setHours(hh, mm, ss || 0) - Date.now(); document.getElementById('debug-tag').style.display = 'inline'; } else { offset = 0; document.getElementById('debug-tag').style.display = 'none'; }
+            if(cfg.db && cfg.dt) { const dtParts = cfg.dt.split(':'); offset = new Date().setHours(safeInt(dtParts[0], 0), safeInt(dtParts[1], 0), safeInt(dtParts[2], 0)) - Date.now(); document.getElementById('debug-tag').style.display = 'inline'; } else { offset = 0; document.getElementById('debug-tag').style.display = 'none'; }
             document.getElementById('pane-2').className = cfg.p2e ? 'rider-pane' : 'rider-pane hidden';
         }
 
@@ -277,29 +297,29 @@
         }
 
         function tick() {
-            const cfg = JSON.parse(localStorage.getItem('track_cmd_v24')) || { alerts: { mtg: true, wu: true, wuMins: 10, gu: true, guMins: 5, sp: true, spMins: 3 } };
+            const cfg = safeParse('track_cmd_v24', { alerts: { mtg: true, wu: true, wuMins: 10, gu: true, guMins: 5, sp: true, spMins: 3 } });
             const now = new Date(Date.now() + offset);
-            processRider('pane-1', p1Sched, now, parseInt(cfg.rl)||20, cfg.cf==='12', cfg.p1l||"Rider 1", cfg.alerts);
-            if (cfg.p2e) processRider('pane-2', p2Sched, now, parseInt(cfg.rl)||20, cfg.cf==='12', cfg.p2l||"Rider 2", cfg.alerts);
+            processRider('pane-1', p1Sched, now, safeInt(cfg.rl, 20), cfg.cf==='12', cfg.p1l||"Rider 1", cfg.alerts);
+            if (cfg.p2e) processRider('pane-2', p2Sched, now, safeInt(cfg.rl, 20), cfg.cf==='12', cfg.p2l||"Rider 2", cfg.alerts);
             document.getElementById('sys-clock').innerText = now.toLocaleTimeString([], {hour12: cfg.cf==='12', hour:'2-digit', minute:'2-digit', second:'2-digit'});
         }
 
         function formatTime(ms) { const m = Math.floor(ms/60000), s = Math.floor((ms%60000)/1000); return `${m}:${s.toString().padStart(2,'0')}`; }
 
         window.onload = () => {
-            updateSlots(); const saved = localStorage.getItem('track_cmd_v24');
-            if(saved) {
-                const c = JSON.parse(saved);
+            updateSlots();
+            const c = safeParse('track_cmd_v24', null);
+            if(c) {
                 document.getElementById('brand-name-in').value = c.brand?.name || ""; document.getElementById('brand-num-in').value = c.brand?.num || ""; document.getElementById('menu-label-in').value = c.brand?.menu || "";
                 document.getElementById('start-hour').value = c.sh; document.getElementById('rot-length').value = c.rl; updateSlots();
                 document.getElementById('clock-fmt').value = c.cf; document.getElementById('p1-label-in').value = c.p1l;
                 document.getElementById('p1-slot-in').value = c.p1s; document.getElementById('s-enabled').checked = c.p2e;
                 document.getElementById('p2-label-in').value = c.p2l; document.getElementById('p2-slot-in').value = c.p2s;
                 document.getElementById('dbg-on').checked = c.db; document.getElementById('dbg-time').value = c.dt;
-                document.getElementById('mtg-enabled').checked = c.alerts.mtg; document.getElementById('riders-time').value = c.alerts.mtgTime;
-                document.getElementById('wu-enabled').checked = c.alerts.wu; document.getElementById('wu-time').value = c.alerts.wuMins;
-                document.getElementById('gu-enabled').checked = c.alerts.gu; document.getElementById('gu-time').value = c.alerts.guMins;
-                document.getElementById('sp-enabled').checked = c.alerts.sp; document.getElementById('sp-time').value = c.alerts.spMins;
+                document.getElementById('mtg-enabled').checked = c.alerts?.mtg; document.getElementById('riders-time').value = c.alerts?.mtgTime;
+                document.getElementById('wu-enabled').checked = c.alerts?.wu; document.getElementById('wu-time').value = c.alerts?.wuMins;
+                document.getElementById('gu-enabled').checked = c.alerts?.gu; document.getElementById('gu-time').value = c.alerts?.guMins;
+                document.getElementById('sp-enabled').checked = c.alerts?.sp; document.getElementById('sp-time').value = c.alerts?.spMins;
                 if(c.colors) { document.getElementById('clr-accent').value = c.colors.accent; document.getElementById('clr-warmup').value = c.colors.warmup; document.getElementById('clr-gearup').value = c.colors.gearup; document.getElementById('clr-ending').value = c.colors.ending; }
             }
             init(); setInterval(tick, 1000);
