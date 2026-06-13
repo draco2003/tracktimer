@@ -1,0 +1,18 @@
+{
+  "name": "tracktimer",
+  "version": "1.0.0",
+  "description": "**Track Command** is a lightweight, client-side web application designed to be the \"digital pit wall\" for your garage. Built specifically for motorcycle track days (NEMRR, Jennings GP, etc.), it provides a high-contrast, massive-font countdown to your next session, so you can see your status from across the paddock while wrenching or geared up.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "jest --coverage"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "jest": "^30.4.2"
+  }
+}
