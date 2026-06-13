@@ -167,6 +167,16 @@
     </div>
 
     <script>
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
         const DEFAULT_CONFIG = {
             debugTime: "",
             gracePeriod: 15,
@@ -259,10 +269,10 @@
 
                 return `
                     <div class="event-card ${stateClass}">
-                        <div class="event-name">${ev.name}</div>
-                        <div class="event-time">Target: ${formatTime12Hr(ev.time)}</div>
+                        <div class="event-name">${escapeHtml(ev.name)}</div>
+                        <div class="event-time">Target: ${escapeHtml(formatTime12Hr(ev.time))}</div>
                         <div class="countdown">${formatCountdown(ev.delta)}</div>
-                        <div class="event-status">${statusText}</div>
+                        <div class="event-status">${escapeHtml(statusText)}</div>
                     </div>`;
             }).join('');
         }
@@ -274,24 +284,24 @@
             
             const container = document.getElementById('event-list-container');
             container.innerHTML = config.events.map((ev) => `
-                <div class="settings-row" id="row-${ev.id}">
+                <div class="settings-row" id="row-${parseInt(ev.id) || 0}">
                     <div class="form-group" style="flex: 2;">
                         <label>Event Name</label>
-                        <input type="text" class="cfg-name" value="${ev.name}">
+                        <input type="text" class="cfg-name" value="${escapeHtml(ev.name)}">
                     </div>
                     <div class="form-group" style="flex: 1;">
                         <label>Time</label>
-                        <input type="time" class="cfg-time" value="${ev.time}">
+                        <input type="time" class="cfg-time" value="${escapeHtml(ev.time)}">
                     </div>
                     <div class="form-group" style="flex: 1;">
                         <label>Yellow Alert (m)</label>
-                        <input type="number" class="cfg-yellow" value="${ev.yellow}" min="0">
+                        <input type="number" class="cfg-yellow" value="${parseInt(ev.yellow) || 0}" min="0">
                     </div>
                     <div class="form-group" style="flex: 1;">
                         <label>Red Alert (m)</label>
-                        <input type="number" class="cfg-red" value="${ev.red}" min="0">
+                        <input type="number" class="cfg-red" value="${parseInt(ev.red) || 0}" min="0">
                     </div>
-                    <button class="btn btn-danger" onclick="removeEvent(${ev.id})" style="margin-top: 3vh;">X</button>
+                    <button class="btn btn-danger" onclick="removeEvent(${parseInt(ev.id) || 0})" style="margin-top: 3vh;">X</button>
                 </div>
             `).join('');
         }
@@ -311,10 +321,22 @@
 
         // Fetch Remote Presets Logic
         document.getElementById('btn-fetch-presets').addEventListener('click', async () => {
-            const urlInput = document.getElementById('cfg-preset-url').value;
+            const urlInput = document.getElementById('cfg-preset-url').value.trim();
             const statusText = document.getElementById('preset-status');
             if (!urlInput) return;
-            
+
+            // Validate URL: only allow http(s) and relative paths
+            try {
+                if (urlInput.startsWith('http://') || urlInput.startsWith('https://')) {
+                    new URL(urlInput);
+                } else if (!urlInput.startsWith('./') && !urlInput.startsWith('../') && !urlInput.match(/^[\w][\.\w\-\/]*$/)) {
+                    throw new Error('Invalid URL format');
+                }
+            } catch (e) {
+                statusText.innerText = "Error: Invalid URL. Use https:// or a relative path.";
+                return;
+            }
+
             statusText.innerText = "Fetching...";
             try {
                 const response = await fetch(urlInput);
@@ -328,7 +350,7 @@
                 const select = document.getElementById('cfg-preset-select');
                 select.innerHTML = '<option value="">-- Select a Preset --</option>';
                 remotePresetsCache.forEach((p, index) => {
-                    select.innerHTML += `<option value="${index}">${p.name}</option>`;
+                    select.innerHTML += `<option value="${index}">${escapeHtml(p.name)}</option>`;
                 });
                 statusText.innerText = `Successfully loaded ${remotePresetsCache.length} presets.`;
             } catch (error) {
